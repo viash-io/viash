@@ -10,7 +10,7 @@ TODO add summary
 
 ## BUG FIXES
 
-* `docker`: Fix output files getting the wrong owner (e.g. uid `100999`) when using rootless podman or rootless Docker as the `docker` command (PR #XXX).
+* `docker`: Fix output files getting the wrong owner (e.g. uid `100999`) when using rootless podman or rootless Docker as the `docker` command (PR #951).
   The output files are now only chowned when they are not already owned by the current user.
   Set the `VIASH_DOCKER_CHOWN` environment variable to `false` to skip the chown step altogether.
 
