@@ -528,22 +528,22 @@ final case class ExecutableRunner(
         |if [[ "$$VIASH_ENGINE_TYPE" == "docker" ]]; then
         |  # change file ownership
         |  function ViashPerformChown {
-        |    if [ "$${VIASH_DOCKER_CHOWN:-true}" == "false" ]; then
-        |      ViashDebug "Skipping chown of output files because VIASH_DOCKER_CHOWN is set to 'false'"
+        |    if [[ "$${VIASH_DOCKER_CHOWN:-true}" =~ ^(false|False|FALSE|0|no|No|NO)$$ ]]; then
+        |      ViashDebug "Skipping chown of output files because VIASH_DOCKER_CHOWN is set to '$$VIASH_DOCKER_CHOWN'"
         |      return
         |    fi
         |    if (( $${#VIASH_CHOWN_VARS[@]} )); then
         |      # Only chown when some output files are not owned by the current user.
         |      # Rootless engines (e.g. rootless podman or Docker) map container root to the
-        |      # current user, so their output files are already owned correctly. Running
-        |      # chown there would map the host uid to a subordinate uid instead.
+        |      # current user, so their output files are usually already owned correctly.
         |      local viash_uid=$$(id -u)
         |      local viash_gid=$$(id -g)
         |      local viash_chown_needed=false
         |      local viash_chown_var
         |      for viash_chown_var in "$${VIASH_CHOWN_VARS[@]}"; do
         |        # left unquoted so that patterns of 'multiple: true' outputs are expanded
-        |        if [ -n "$$(find $${viash_chown_var#$$VIASH_DOCKER_AUTOMOUNT_PREFIX} \\( ! -uid $$viash_uid -o ! -gid $$viash_gid \\) -print -quit 2> /dev/null)" ]; then
+        |        # note: -user and -group instead of -uid and -gid for busybox compatibility
+        |        if [ -n "$$(find $${viash_chown_var#$$VIASH_DOCKER_AUTOMOUNT_PREFIX} \\( ! -user $$viash_uid -o ! -group $$viash_gid \\) -print -quit 2> /dev/null)" ]; then
         |          viash_chown_needed=true
         |          break
         |        fi
@@ -552,8 +552,16 @@ final case class ExecutableRunner(
         |        ViashDebug "Skipping chown of output files because they are already owned by the current user"
         |        return
         |      fi
+        |      # The uid and gid of the current user inside the container depend on the engine,
+        |      # e.g. 1000:1000 for rootful Docker and 0:0 for rootless podman or Docker.
+        |      # Get them from the work dir, which was created on the host by the current user.
+        |      # Fall back to the host ids if 'stat' is not available in the container.
+        |      # Skip the chown if the work dir is owned by the overflow uid (e.g. Docker with
+        |      # userns-remap), as the current user then has no uid inside the container.
+        |      local viash_owner_cmd="viash_owner=\\$$(stat -c %u:%g \\"$$VIASH_WORK_DIR\\" 2> /dev/null || echo $$viash_uid:$$viash_gid)"
+        |      local viash_overflow_check="[ \\"\\$${viash_owner%%:*}\\" != \\"\\$$(cat /proc/sys/kernel/overflowuid 2> /dev/null || echo 65534)\\" ]"
         |      set +e
-        |      VIASH_CHMOD_CMD="docker run --entrypoint=bash --rm $${VIASH_UNIQUE_MOUNTS[@]} $$VIASH_DOCKER_IMAGE_ID -c 'chown $$(id -u):$$(id -g) --silent --recursive $${VIASH_CHOWN_VARS[@]}'"
+        |      VIASH_CHMOD_CMD="docker run --entrypoint=bash --rm --user=0:0 $${VIASH_UNIQUE_MOUNTS[@]} $$VIASH_DOCKER_IMAGE_ID -c '$$viash_owner_cmd && $$viash_overflow_check && chown \\"\\$$viash_owner\\" --silent --recursive $${VIASH_CHOWN_VARS[@]}'"
         |      ViashDebug "+ $$VIASH_CHMOD_CMD"
         |      eval $$VIASH_CHMOD_CMD
         |      set -e

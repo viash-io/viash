@@ -35,6 +35,10 @@ class MainBuildAuxiliaryDockerChown extends AnyFunSuite with BeforeAndAfterAll w
     """.resources[.type == "bash_script"].path := "docker_options/code_multiple_output.sh"""",
   )
 
+  val otherOwnerMods = List(
+    """.resources[.type == "bash_script"].path := "docker_options/code_other_owner.sh"""",
+  )
+
   // rootless podman, used through a `docker` symlink on the PATH
   private lazy val podmanShimDir: Option[String] = {
     val rootless = Exec.runCatch(Seq("podman", "info", "--format", "{{.Host.Security.Rootless}}"))
@@ -149,7 +153,24 @@ class MainBuildAuxiliaryDockerChown extends AnyFunSuite with BeforeAndAfterAll w
     assert(owners == List("root"))
   }
 
+  test("Test that chown can be disabled with VIASH_DOCKER_CHOWN=0", DockerTest) {
+    assume(!dockerIsRootless, "Docker is running in rootless mode, output files are never owned by root")
+    val owners = dockerChownGetOwner(singleOutputmods, 1, "chown_disabled_zero", extraEnv = Seq("VIASH_DOCKER_CHOWN" -> "0"))
+    assert(owners == List("root"))
+  }
+
   private val currentUser = System.getProperty("user.name")
+
+  test("Test ownership of output files owned by another user in the container", DockerTest) {
+    val owners = dockerChownGetOwner(otherOwnerMods, 1, "chown_other_owner")
+    assert(owners == List(currentUser))
+  }
+
+  test("Test ownership with rootless podman and output files owned by another user in the container", DockerTest) {
+    assume(podmanShimDir.isDefined, "Rootless podman is not available")
+    val owners = dockerChownGetOwner(otherOwnerMods, 1, "podman_chown_other_owner", usePodman = true)
+    assert(owners == List(currentUser))
+  }
 
   test("Test ownership with rootless podman and one output file", DockerTest) {
     assume(podmanShimDir.isDefined, "Rootless podman is not available")
