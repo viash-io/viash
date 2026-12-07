@@ -23,6 +23,9 @@ arguments:
     type: string
     multiple: true
     default: [x, y]
+  - name: "--files"
+    type: file
+    multiple: true
   - name: "--outputs"
     type: file
     multiple: true
@@ -34,6 +37,7 @@ arguments:
 resources:
   - type: bash_script
     path: script.sh
+    use_jq: true
 engines:
   - type: native
   - type: docker

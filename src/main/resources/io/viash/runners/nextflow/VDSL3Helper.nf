@@ -77,6 +77,8 @@ def vdsl3WorkflowFactory(Map args, Map meta, String rawScript) {
                   .replaceAll('\\$key', key)
                   .replaceAll('\\$\\{key\\}', key)
               }
+              // note: toString() only matters in stub runs, where inputs are not type-checked
+              // (see _processInputValues); otherwise output file names are already strings
               val = val instanceof Collection ? val.collect{ replaceIdKey(it.toString()) } : replaceIdKey(val.toString())
             }
             [parName, val]
@@ -246,6 +248,7 @@ def _vdsl3ProcessFactory(Map workflowArgs, Map meta, String rawScript) {
   def stub = meta.config.allArguments
     .findAll { it.type == "file" && it.direction == "output" }
     .collect { par -> 
+      // note: toString() is needed since inputs are not type-checked in stub runs (see _processInputValues)
       def asList = "(args[\"${par.plainName}\"] instanceof List ? args[\"${par.plainName}\"] : [args[\"${par.plainName}\"]])"
       "\${ args.containsKey(\"${par.plainName}\") ? ${asList}.collect{ \"touch2 \\\"\" + it.toString().replace(\"_*\", \"_0\") + \"\\\"\" }.join(\"\\n\") : \"\" }"
     }

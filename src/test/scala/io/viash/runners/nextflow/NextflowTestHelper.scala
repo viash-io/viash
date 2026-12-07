@@ -187,6 +187,12 @@ object NextflowTestHelper {
     assert(arr("booleans").map(_.asBoolean) == Vector(Some(true), Some(false)))
     assert(arr("with_default").map(_.asString) == Vector(Some("x"), Some("y")))
 
+    // multiple input files (local and remote) should be passed as a list of staged, local paths
+    val files = arr("files").map(_.asString.get)
+    assert(files.length == 2, s"par.files should have 2 elements, got: $files")
+    assert(files.forall(!_.contains("://")), s"par.files should contain local paths, got: $files")
+    assert(files.map(java.nio.file.Paths.get(_).getFileName.toString) == Vector("lines3.txt", "NOTICE"), s"got: $files")
+
     // '$id' in multiple output file names should be replaced, the wildcard kept
     assert(arr("outputs").map(_.asString) == Vector(Some("foo.out_*.txt")))
   }

@@ -13,6 +13,10 @@ workflow base {
       integers: [1, 2, 3],
       doubles: [1.5, 2.5],
       booleans: [true, false],
+      files: [
+        file("${params.rootDir}/resources/lines3.txt"),
+        file("https://raw.githubusercontent.com/scala/scala/fff4ec3539ac58f56fdc8f1382c365f32a9fd25a/NOTICE")
+      ],
       outputs: ['$id.out_*.txt']
     ]
   ])
