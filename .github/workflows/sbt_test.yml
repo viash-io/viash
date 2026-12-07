@@ -26,7 +26,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - uses: viash-io/viash-actions/project/update-docker-engine@v6
+    - uses: viash-io/viash-actions/project/update-docker-engine@v7
       if: runner.os == 'Linux'
 
     - name: Set up R
