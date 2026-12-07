@@ -36,7 +36,7 @@ TODO add summary
 * `Nextflow` runner: Fix unset optional arguments and unset `meta` values (e.g. `meta["memory_gb"]` when no memory is set) being left out of `par` and `meta` (PR #944).
   They are now passed as `null` (e.g. `None` in Python), as in the `executable` runner and in Viash 0.9, so scripts that do `par["arg"]` or `meta["memory_gb"]` no longer fail with a `KeyError`.
 
-* `Nextflow` runner: Fix non-file arguments with `multiple: true` reaching the script as a single string joined by `multiple_sep` (e.g. `"a;b;c"`) instead of a list (PR #TODO).
+* `Nextflow` runner: Fix non-file arguments with `multiple: true` reaching the script as a single string joined by `multiple_sep` (e.g. `"a;b;c"`) instead of a list (PR #952).
   Multiple output files are now passed as a list as well, as in the `executable` runner.
   Also fix `boolean` values given as strings, e.g. `--booleans "true;false"`, all being read as `true`. They are now parsed as in the `executable` runner, and other strings give a type error.
 
