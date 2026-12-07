@@ -67,15 +67,17 @@ def vdsl3WorkflowFactory(Map args, Map meta, String rawScript) {
           .collectEntries { par ->
             def parName = par.plainName
             def val = data_[parName]
-            if (par.multiple && val instanceof Collection) {
-              val = val.join(par.multiple_sep)
-            }
+            // note: multiple values are kept as a list, since they are
+            // passed to the script as a json array via .viash_params.json
             if (par.direction == "output" && par.type == "file") {
-              val = val
-                .replaceAll('\\$id', id)
-                .replaceAll('\\$\\{id\\}', id)
-                .replaceAll('\\$key', key)
-                .replaceAll('\\$\\{key\\}', key)
+              def replaceIdKey = { String str ->
+                str
+                  .replaceAll('\\$id', id)
+                  .replaceAll('\\$\\{id\\}', id)
+                  .replaceAll('\\$key', key)
+                  .replaceAll('\\$\\{key\\}', key)
+              }
+              val = val instanceof Collection ? val.collect{ replaceIdKey(it.toString()) } : replaceIdKey(val.toString())
             }
             [parName, val]
           }
@@ -206,8 +208,8 @@ def _vdsl3ProcessFactory(Map workflowArgs, Map meta, String rawScript) {
   def createParentStr = meta.config.allArguments
     .findAll { par -> par.type == "file" && par.direction == "output" && par.create_parent }
     .collect { par -> 
-      def contents = "args[\"${par.plainName}\"] instanceof List ? args[\"${par.plainName}\"].join('\" \"') : args[\"${par.plainName}\"]"
-      "\${ args.containsKey(\"${par.plainName}\") ? \"mkdir_parent '\" + escapeText(${contents}) + \"'\" : \"\" }"
+      def asList = "(args[\"${par.plainName}\"] instanceof List ? args[\"${par.plainName}\"] : [args[\"${par.plainName}\"]])"
+      "\${ args.containsKey(\"${par.plainName}\") ? \"mkdir_parent \" + ${asList}.collect{ \"'\" + escapeText(it) + \"'\" }.join(\" \") : \"\" }"
     }
     .join("\n")
 
@@ -244,7 +246,8 @@ def _vdsl3ProcessFactory(Map workflowArgs, Map meta, String rawScript) {
   def stub = meta.config.allArguments
     .findAll { it.type == "file" && it.direction == "output" }
     .collect { par -> 
-      "\${ args.containsKey(\"${par.plainName}\") ? \"touch2 \\\"\" + (args[\"${par.plainName}\"] instanceof String ? args[\"${par.plainName}\"].replace(\"_*\", \"_0\") : args[\"${par.plainName}\"].join('\" \"')) + \"\\\"\" : \"\" }"
+      def asList = "(args[\"${par.plainName}\"] instanceof List ? args[\"${par.plainName}\"] : [args[\"${par.plainName}\"]])"
+      "\${ args.containsKey(\"${par.plainName}\") ? ${asList}.collect{ \"touch2 \\\"\" + it.toString().replace(\"_*\", \"_0\") + \"\\\"\" }.join(\"\\n\") : \"\" }"
     }
     .join("\n")
 

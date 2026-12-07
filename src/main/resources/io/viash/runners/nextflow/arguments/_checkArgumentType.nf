@@ -109,7 +109,18 @@ def _checkArgumentType(String stage, Map par, Object value, String errorIdentifi
     }
   } else if (par.type == "boolean" | par.type == "boolean_true" | par.type == "boolean_false") {
     // cast to boolean if need be
-    if (value !instanceof Boolean) {
+    // note: strings are parsed explicitly (consistent with the executable runner),
+    // since `"false" as Boolean` evaluates to true in groovy
+    if (value instanceof CharSequence) {
+      def str = value.toString()
+      if (str ==~ /^(true|True|TRUE|yes|Yes|YES)$/) {
+        value = true
+      } else if (str ==~ /^(false|False|FALSE|no|No|NO)$/) {
+        value = false
+      } else {
+        expectedClass = "Boolean"
+      }
+    } else if (value !instanceof Boolean) {
       try {
         value = value as Boolean
       } catch (Exception e) {
