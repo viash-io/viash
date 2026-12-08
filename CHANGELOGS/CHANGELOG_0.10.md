@@ -38,7 +38,9 @@ TODO add summary
 
 * `Nextflow` runner: Fix non-file arguments with `multiple: true` reaching the script as a single string joined by `multiple_sep` (e.g. `"a;b;c"`) instead of a list (PR #952).
   Multiple output files are now passed as a list as well, as in the `executable` runner.
-  Also fix `boolean` values given as strings, e.g. `--booleans "true;false"`, all being read as `true`. They are now parsed as in the `executable` runner, and other strings give a type error.
+  Upgrading from 0.10.0-RC1: scripts that split `par["x"]` on `multiple_sep` themselves now receive a list instead of a joined string. Bash scripts without `use_jq: true` still receive a joined string.
+  Also fix `boolean` values given as strings, e.g. `--booleans "true;false"`, all being read as `true`. They are now parsed as in the `executable` runner: only `true`, `false`, `yes` and `no` are accepted, in lowercase, capitalized or all caps.
+  This can break existing pipelines: other strings, such as `"1"`, `"0"` or `"y"` from a CSV samplesheet loaded through `fromState`, used to be read as `true` and now give a type error.
 
 # Viash 0.10.0-RC1 (2026-11-02): JSON-based parameter passing and removal of deprecated functionality
 
