@@ -17,9 +17,10 @@ object NextflowTestHelper {
       headerKeyword: String,
       fileContentMatcher: String
   ): Unit = {
-    val DebugRegex = s"$headerKeyword: \\[foo, (.*)\\]".r
+    val DebugRegex = s"$headerKeyword: \\[foo, ([^\\]\n]*)\\]".r
 
-    val path = output.split("\n").collectFirst { case DebugRegex(p) => p }
+    // note: search the whole output, nextflow does not always end `view` output with a newline
+    val path = DebugRegex.findFirstMatchIn(output).map(_.group(1))
 
     assert(path.isDefined)
 
@@ -40,7 +41,8 @@ object NextflowTestHelper {
     * @return Returns a tuple of the id and the arguments
     */
   def outputTupleProcessor(output: String, headerKeyword: String): Array[(String, Map[String, String])] = {
-    val stdOutLines = output.split("\n")
+    // note: also split before each header, nextflow does not always end `view` output with a newline
+    val stdOutLines = output.split("\n").flatMap(_.split(s"(?=$headerKeyword: \\[)"))
 
     val DebugRegex = s"$headerKeyword: \\[(.*), \\[(.*)\\]\\]".r
     val debugPrints = stdOutLines.flatMap {
@@ -157,5 +159,41 @@ object NextflowTestHelper {
     )
 
     (exitCode, stdOut.toString, stdErr.toString)
+  }
+
+  /**
+    * Checks the params json written by the 'multiple_values' test component:
+    * arguments with `multiple: true` must be passed to the script as json arrays
+    * of the correct type, not as a single string joined by `multiple_sep`.
+    *
+    * @param paramsJson Contents of the params json file
+    */
+  def assertMultipleValuesParams(paramsJson: String): Unit = {
+    import io.circe.Json
+
+    val json = io.circe.parser.parse(paramsJson).fold(throw _, identity)
+    val par = json.hcursor.downField("par").focus.flatMap(_.asObject).get
+
+    def arr(name: String): Vector[Json] = {
+      val value = par(name)
+      assert(value.exists(_.isArray), s"par.$name should be a json array, got: ${value.map(_.noSpaces)}")
+      value.get.asArray.get
+    }
+
+    assert(arr("strings").map(_.asString) == Vector(Some("a"), Some("b"), Some("c")))
+    assert(arr("single_string").map(_.asString) == Vector(Some("only")))
+    assert(arr("integers").map(_.asNumber.flatMap(_.toInt)) == Vector(Some(1), Some(2), Some(3)))
+    assert(arr("doubles").map(_.asNumber.map(_.toDouble)) == Vector(Some(1.5), Some(2.5)))
+    assert(arr("booleans").map(_.asBoolean) == Vector(Some(true), Some(false)))
+    assert(arr("with_default").map(_.asString) == Vector(Some("x"), Some("y")))
+
+    // multiple input files (local and remote) should be passed as a list of staged, local paths
+    val files = arr("files").map(_.asString.get)
+    assert(files.length == 2, s"par.files should have 2 elements, got: $files")
+    assert(files.forall(!_.contains("://")), s"par.files should contain local paths, got: $files")
+    assert(files.map(java.nio.file.Paths.get(_).getFileName.toString) == Vector("lines3.txt", "NOTICE"), s"got: $files")
+
+    // '$id' in multiple output file names should be replaced, the wildcard kept
+    assert(arr("outputs").map(_.asString) == Vector(Some("foo.out_*.txt")))
   }
 }

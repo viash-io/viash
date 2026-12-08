@@ -63,6 +63,28 @@ class Vdsl3ModuleTest extends AnyFunSuite with BeforeAndAfterAll {
     assert(!lines2.isDefined)
   }
 
+  test("Module receives lists for arguments with multiple values", DockerTest, NextflowTest) {
+    val (exitCode, stdOut, stdErr) = NextflowTestHelper.run(
+      mainScript = "workflows/multiple_values/main.nf",
+      entry = Some("base"),
+      args = List("--publish_dir", "output"),
+      cwd = tempFolFile
+    )
+
+    assert(exitCode == 0, s"\nexit code was $exitCode\nStd output:\n$stdOut\nStd error:\n$stdErr")
+
+    val ParamsRegex = "DEBUG_PARAMS: \\[foo, ([^\\]]*)\\]".r
+    // note: search the whole output, nextflow does not always end `view` output with a newline
+    val paramsPath = ParamsRegex.findFirstMatchIn(stdOut).map(_.group(1))
+    assert(paramsPath.isDefined, s"Could not find DEBUG_PARAMS in output:\n$stdOut")
+    NextflowTestHelper.assertMultipleValuesParams(Files.readString(Paths.get(paramsPath.get)))
+
+    assert(
+      stdOut.contains("DEBUG_OUTPUTS: [foo, [foo.out_0.txt, foo.out_1.txt]]"),
+      s"Expected both multiple outputs with $$id replaced, got:\n$stdOut"
+    )
+  }
+
 
   override def afterAll(): Unit = {
     IO.deleteRecursively(temporaryFolder)

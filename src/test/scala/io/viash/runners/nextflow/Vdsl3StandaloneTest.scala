@@ -420,6 +420,35 @@ class Vdsl3StandaloneTest extends AnyFunSuite with BeforeAndAfterAll {
     }
   }
 
+  test("Arguments with multiple values are passed to the script as lists", NextflowTest) {
+    val (exitCode, stdOut, stdErr) = NextflowTestHelper.run(
+      mainScript = "target/nextflow/multiple_values/main.nf",
+      args = List(
+        "--id", "foo",
+        "--strings", "a;b;c",
+        "--single_string", "only",
+        "--integers", "1;2;3",
+        "--doubles", "1.5;2.5",
+        "--booleans", "true;false",
+        "--files", "resources/lines3.txt;https://raw.githubusercontent.com/scala/scala/fff4ec3539ac58f56fdc8f1382c365f32a9fd25a/NOTICE",
+        "--outputs", "$id.out_*.txt",
+        "--publish_dir", "multipleValues"
+      ),
+      cwd = tempFolFile
+    )
+
+    assert(exitCode == 0, s"\nexit code was $exitCode\nStd output:\n$stdOut\nStd error:\n$stdErr")
+
+    val outputPath = temporaryFolder.resolve("multipleValues/foo.multiple_values.output")
+    assert(Files.exists(outputPath), s"Expected output file $outputPath to exist")
+    NextflowTestHelper.assertMultipleValuesParams(Files.readString(outputPath))
+
+    for (i <- 0 to 1) {
+      val path = temporaryFolder.resolve(s"multipleValues/foo.out_$i.txt")
+      assert(Files.exists(path), s"Expected multiple output file $path to exist")
+    }
+  }
+
   override def afterAll(): Unit = {
     IO.deleteRecursively(temporaryFolder)
   }

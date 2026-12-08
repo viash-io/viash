@@ -1,0 +1,46 @@
+name: multiple_values
+description: |
+  Component with non-file arguments that accept multiple values.
+  These should be passed to the script as lists, not as a single
+  string joined by the multiple separator.
+arguments:
+  - name: "--strings"
+    type: string
+    multiple: true
+  - name: "--single_string"
+    type: string
+    multiple: true
+  - name: "--integers"
+    type: integer
+    multiple: true
+  - name: "--doubles"
+    type: double
+    multiple: true
+  - name: "--booleans"
+    type: boolean
+    multiple: true
+  - name: "--with_default"
+    type: string
+    multiple: true
+    default: [x, y]
+  - name: "--files"
+    type: file
+    multiple: true
+  - name: "--outputs"
+    type: file
+    multiple: true
+    direction: output
+  - name: "--output"
+    type: file
+    required: true
+    direction: output
+resources:
+  - type: bash_script
+    path: script.sh
+    use_jq: true
+engines:
+  - type: native
+  - type: docker
+    image: nextflow/bash:latest
+runners:
+  - type: nextflow
